@@ -70,6 +70,14 @@ def fit(file, kind, tmp):
     check(size <= 16*1024**2,'kernel exceeds conservative 16 MiB window')
     return data
 
+def extract_rootfs(image, dest):
+    # The stock OpenWrt image contains /dev/console (character device).
+    # Do not create a device node on the unprivileged verification host.
+    # FIT hashes already cover the complete image, including this node.
+    read('unsquashfs', '-no-progress', '-no-xattrs', '-excludes',
+         '-d', dest, image, 'dev/console')
+
+
 def verify(tmp, out):
     sysimg = one('sysupgrade.itb')
     rec = one('recovery.itb')
@@ -81,7 +89,7 @@ def verify(tmp, out):
         initrd = lzma.decompress(initrd)
     check(b'070701' in initrd and b'etc/config/network' in initrd,'initramfs')
     root = tmp/'squash'
-    read('unsquashfs','-no-progress','-no-xattrs','-d',root,tmp/'rootfsrootfs-1')
+    extract_rootfs(tmp/'rootfsrootfs-1', root)
     for f in (project/'files').rglob('*'):
         if f.is_file():
             path = f.relative_to(project/'files')

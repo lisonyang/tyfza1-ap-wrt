@@ -1,9 +1,13 @@
 # SPDX-License-Identifier: GPL-2.0-only
 import hashlib
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
 import unittest
 import zlib
 
-from scripts.verify import verify_hashes
+from scripts.verify import extract_rootfs, verify_hashes
 
 
 class FitHashTests(unittest.TestCase):
@@ -39,6 +43,29 @@ class FitHashTests(unittest.TestCase):
         ):
             with self.subTest(hashes=hashes), self.assertRaisesRegex(ValueError, 'Unexpected FIT hashes'):
                 verify_hashes(self.payload, hashes)
+
+
+@unittest.skipUnless(shutil.which('mksquashfs') and shutil.which('unsquashfs'),
+                     'SquashFS host tools required')
+class SquashfsExtractionTests(unittest.TestCase):
+    def test_unprivileged_extraction_excludes_only_console(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            source = base / 'source'
+            source.mkdir()
+            (source / 'config').write_bytes(b'test data')
+            (source / 'dev').mkdir()
+            (source / 'dev' / 'regular').write_bytes(b'preserve')
+            image = base / 'fixture.squashfs'
+            subprocess.run(['mksquashfs', source, image, '-noappend',
+                            '-processors', '1',
+                            '-p', 'dev/console c 600 0 0 5 1'],
+                           check=True, stdout=subprocess.DEVNULL)
+            dest = base / 'extracted'
+            extract_rootfs(image, dest)
+            self.assertEqual((dest / 'config').read_bytes(), b'test data')
+            self.assertEqual((dest / 'dev' / 'regular').read_bytes(), b'preserve')
+            self.assertFalse((dest / 'dev' / 'console').exists())
 
 
 if __name__ == '__main__':
