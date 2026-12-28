@@ -1,0 +1,24 @@
+config dnsmasq
+	option port '0'
+	option localservice '1'
+	option nonwildcard '1'
+	list interface 'loopback'
+
+config dhcp 'mgmt'
+	option interface 'mgmt'
+	option ignore '1'
+	option dhcpv4 'disabled'
+	option dhcpv6 'disabled'
+	option ra 'disabled'
+	option ndp 'disabled'
+
+config dhcp 'lan'
+	option interface 'lan'
+	option ignore '1'
+	option dhcpv4 'disabled'
+	option dhcpv6 'disabled'
+	option ra 'disabled'
+	option ndp 'disabled'
+
+config odhcpd 'odhcpd'
+	option maindhcp '0'

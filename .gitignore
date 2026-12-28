@@ -1,0 +1,10 @@
+.build/
+out/
+dl/
+*.bin
+*.itb
+*.ko
+*.pem
+*.key
+*.log
+.DS_Store

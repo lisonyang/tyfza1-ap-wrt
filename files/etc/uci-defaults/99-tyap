@@ -1,0 +1,12 @@
+#!/bin/sh
+# Only the isolated management link has an IPv4 address.
+uci set system.@system[0].hostname='TYAP'
+uci set system.@system[0].zonename='Asia/Shanghai'
+uci set system.@system[0].timezone='CST-8'
+uci set uhttpd.main.redirect_https='1'
+uci set rtl9617c_pe.global.mode='wifi_wfo'
+uci set rtl9617c_pe.global.last_wired_mode='off'
+for service in dnsmasq odhcpd; do
+	[ ! -x "/etc/init.d/$service" ] || "/etc/init.d/$service" disable
+done
+exit 0
