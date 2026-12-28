@@ -4,7 +4,7 @@
 
 ## 构建
 
-在 GitHub Actions 手动运行 **TYAP FPGA 2.5G**。使用只读权限，构建 squashfs sysupgrade ITB 与独立 XZ initramfs recovery ITB，解包核对 FIT、DTB、内核模块与 PE。实验工件保留 7 天，提供两份镜像的 SHA256、包清单、配置和源锁。射频微码的独立再分发授权尚待复核，公共工件暂不上传含微码的 ITB。没有稳定版 Release。
+在 GitHub Actions 手动运行 **TYAP FPGA 2.5G**。使用只读权限，构建 squashfs sysupgrade ITB 与独立 XZ initramfs recovery ITB，解包核对 FIT、DTB、内核模块与 PE。FIT 保留锁定上游的 CRC32 + SHA1 格式并逐项验证；完整镜像另计算 SHA256（非数字签名）。实验工件保留 7 天，提供两份镜像的 SHA256、包清单、配置和源锁。射频微码的独立再分发授权尚待复核，公共工件暂不上传含微码的 ITB。没有稳定版 Release。
 
 在干净的 Ubuntu 24.04 Linux 文件系统，以普通用户安装 [工作流](.github/workflows/tyap.yml) 所列依赖后运行下列命令。建议至少 40 GiB 空余空间。
 

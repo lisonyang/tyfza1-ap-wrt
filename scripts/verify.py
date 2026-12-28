@@ -6,12 +6,22 @@ from pathlib import Path
 
 project = Path(__file__).resolve().parents[1]
 target = Path('bin/targets/taurus/generic')
-out = Path(sys.argv[1])
 def check(ok, label):
     if not ok:
         raise ValueError(label)
 def sha(buf):
     return hashlib.sha256(buf).hexdigest()
+def verify_hashes(part, hashes):
+    # The pinned OpenWrt mkits.sh emits CRC32 and SHA1 by default.
+    # Preserve the upstream FIT format; SHA256SUMS protects the whole outputs.
+    algos = [algo for algo, _ in hashes]
+    check(len(algos) == 2 and set(algos) == {'crc32', 'sha1'},
+          f'Unexpected FIT hashes: {algos}')
+    for algo, expected in hashes:
+        actual = (zlib.crc32(part).to_bytes(4, 'big') if algo == 'crc32'
+                  else hashlib.sha1(part).digest())
+        check(actual == expected, f'FIT {algo} digest mismatch')
+
 def read(*args):
     return subprocess.check_output(args).decode().strip()
 def prop(file, node, key, fmt='s'):
@@ -29,24 +39,26 @@ def fit(file, kind, tmp):
     conf = '/configurations/'+prop(file,'/configurations','default')
     for name in ('kernel','fdt'):
         check(prop(file,conf,name)==name+'-1',conf)
+    check(prop(file,conf,'loadables' if kind == 'rootfs' else 'ramdisk') == kind+'-1',conf)
     check(prop(file,'/images/kernel-1','load','x')=='8000000','load')
+    check(prop(file,'/images/kernel-1','entry','x')=='8000000','entry')
     data = {}
     for index, node in enumerate(nodes):
         dest = tmp/(kind+node)
         read('dumpimage','-T','flat_dt','-p',str(index),'-o',dest,file)
         part = data[node] = dest.read_bytes()
         path = '/images/'+node
-        algos = []
+        hashes = []
         for h in children(file,path):
             if not h.startswith('hash'):
                 continue
             hp = path+'/'+h
             algo = prop(file,hp,'algo')
-            actual = (zlib.crc32(part).to_bytes(4,'big') if algo=='crc32'
-                      else hashlib.new(algo,part).digest())
-            check(actual==bytes(int(i,16) for i in prop(file,hp,'value','bx').split()),hp)
-            algos.append(algo)
-        check('sha256' in algos,algos)
+            hashes.append((algo, bytes(int(i,16) for i in prop(file,hp,'value','bx').split())))
+        try:
+            verify_hashes(part, hashes)
+        except ValueError as error:
+            raise ValueError(f'{file.name}:{path}: {error}') from error
     dt = tmp/(kind+'fdt-1')
     check(prop(dt,'/','compatible').split()[0]=='tianyi,tyfza1-2p5g','compatible')
     tree = read('dtc','-q','-I','dtb','-O','dts',dt)
@@ -58,7 +70,7 @@ def fit(file, kind, tmp):
     check(size <= 16*1024**2,'kernel exceeds conservative 16 MiB window')
     return data
 
-def verify(tmp):
+def verify(tmp, out):
     sysimg = one('sysupgrade.itb')
     rec = one('recovery.itb')
     main = fit(sysimg,'rootfs',tmp)
@@ -107,4 +119,4 @@ def verify(tmp):
     print((out/'SHA256SUMS').read_text())
 if __name__=='__main__':
     with tempfile.TemporaryDirectory() as tmp:
-        verify(Path(tmp))
+        verify(Path(tmp), Path(sys.argv[1]))
